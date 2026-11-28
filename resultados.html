@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Jogos e Artilharia - Zum Zum</title>
+    <title>Resultados e Artilharia - Zum Zum</title>
     <link href="https://api.fontshare.com/v2/css?family=Satoshi:400,500,700&display=swap" rel="stylesheet">
     <style>
         :root, [data-theme="light"] {
@@ -129,12 +129,12 @@
                     <img src="editado.png" alt="Logo Zum Zum" style="width: 72px; height: 72px; object-fit: contain; border-radius: 18px;">
                 </div>
                 <div>
-                    <h1>Jogos e Artilharia</h1>
-                    <p class="sub">Resultados, gols por jogador e artilharia da Família Zum Zum.</p>
+                    <h1>Resultados e Artilharia</h1>
+                    <p class="sub">Jogos, gols por jogador e artilharia da Família Zum Zum.</p>
                 </div>
             </div>
             <div class="top-actions">
-                <a class="btn btn-secondary" href="sorteio-zum-zum.html" style="text-decoration:none;display:inline-flex;align-items:center">Voltar ao sorteio</a>
+                <a class="btn btn-secondary" href="sorteiofinal.html" style="text-decoration:none;display:inline-flex;align-items:center">Ir para o sorteio</a>
                 <button class="btn btn-secondary" id="themeToggle" type="button">Alternar tema</button>
             </div>
         </header>
@@ -149,67 +149,33 @@
             </section>
             <section class="panel stack">
                 <div>
-                    <h2 class="section-title">Acesso</h2>
-                    <p class="muted">Todos podem ver os jogos. Para lançar resultados, entre com seu usuário.</p>
-                </div>
-                <div id="loginForm" class="stack">
-                    <input class="input" id="loginUser" placeholder="Usuário" autocomplete="username" autocapitalize="none" autocorrect="off">
-                    <input class="input" id="loginPass" type="password" placeholder="Senha" autocomplete="current-password">
-                    <button class="btn btn-primary" id="loginBtn" type="button">Entrar</button>
-                </div>
-                <div id="loggedBox" style="display:none; align-items:center; justify-content:space-between; gap:1rem;">
-                    <span>Logado como <strong id="loggedName"></strong></span>
-                    <button class="btn btn-secondary" id="logoutBtn" type="button">Sair</button>
-                </div>
-            </section>
-            <section class="panel stack">
-                <div>
                     <h2 class="section-title" id="gamesTitle">Jogos</h2>
-                    <p class="muted">Histórico de todos os jogos, do mais recente ao mais antigo. O placar é calculado pelos gols lançados.</p>
-                </div>
-                <div id="newGameBox" class="stack" style="display:none;">
-                    <div id="loadedTeams" class="chips"></div>
-                    <div class="seed-row"><label for="gameTeamA">Time A</label><select class="select" id="gameTeamA"></select></div>
-                    <div class="seed-row"><label for="gameTeamB">Time B</label><select class="select" id="gameTeamB"></select></div>
-                    <button class="btn btn-primary" id="createGame" type="button">Criar jogo</button>
-                    <p class="helper">Os times vêm do sorteio enviado pela página do sorteio.</p>
+                    <p class="muted">Histórico de todos os jogos, do mais recente ao mais antigo.</p>
                 </div>
                 <div id="gamesOutput" class="team-grid"><span class="helper">Carregando jogos...</span></div>
             </section>
         </div>
     </main>
     <script>
-    const messageBox = document.getElementById('message');
-    const themeToggle = document.getElementById('themeToggle');
-    function showMessage(text, type = 'error') {
-        messageBox.className = `alert show ${type === 'success' ? 'alert-success' : 'alert-error'}`;
-        messageBox.textContent = text;
-    }
-    function escapeHtml(text) {
-        return String(text).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
-    }
-    function setTheme(mode) {
-        document.documentElement.setAttribute('data-theme', mode);
-        themeToggle.textContent = mode === 'dark' ? 'Tema claro' : 'Tema escuro';
-    }
-    setTheme(window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-    (function receiveDraw() {
-        if (!location.hash.startsWith('#sorteio=')) return;
-        try {
-            const teams = JSON.parse(decodeURIComponent(location.hash.slice(9)));
-            const ok = Array.isArray(teams) && teams.length > 1 && teams.every(t => typeof t.label === 'string' && Array.isArray(t.players));
-            if (!ok) throw new Error('invalid');
-            localStorage.setItem('zz_lastTeams', JSON.stringify(teams));
-            history.replaceState(null, '', location.pathname);
-            showMessage('Sorteio carregado: ' + teams.map(t => t.label).join(' x ') + '. Entre e crie o jogo.', 'success');
-        } catch (e) { showMessage('Não foi possível ler o sorteio enviado.'); }
-    })();
-    themeToggle.addEventListener('click', () => setTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'));
-</script>
+        const messageBox = document.getElementById('message');
+        const themeToggle = document.getElementById('themeToggle');
+        function showMessage(text, type = 'error') {
+            messageBox.className = `alert show ${type === 'success' ? 'alert-success' : 'alert-error'}`;
+            messageBox.textContent = text;
+        }
+        function escapeHtml(text) {
+            return String(text).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
+        }
+        function setTheme(mode) {
+            document.documentElement.setAttribute('data-theme', mode);
+            themeToggle.textContent = mode === 'dark' ? 'Tema claro' : 'Tema escuro';
+        }
+        setTheme(window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        themeToggle.addEventListener('click', () => setTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'));
+    </script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, collection, addDoc, doc, updateDoc, deleteDoc, onSnapshot, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, collection, onSnapshot, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const app = initializeApp({
   apiKey: "AIzaSyBv_ToR4squobS6ceraKQd5o_YkoaUmloc",
@@ -219,73 +185,11 @@ const app = initializeApp({
   messagingSenderId: "964840941107",
   appId: "1:964840941107:web:7fc6c9862dcb7264ad6546"
 });
-const auth = getAuth(app);
 const db = getFirestore(app);
-const gamesCol = collection(db, 'jogos');
 const $ = id => document.getElementById(id);
-let isAdmin = false, games = [];
+let games = [];
 
-const toEmail = u => { const v = u.trim().toLowerCase(); return v.includes('@') ? v : `${v}@zumzum.app`; };
-$('loginBtn').addEventListener('click', async () => {
-  try {
-    await signInWithEmailAndPassword(auth, toEmail($('loginUser').value), $('loginPass').value);
-    $('loginPass').value = '';
-    showMessage('Login realizado!', 'success');
-  } catch (e) {
-    const msgs = {
-      'auth/invalid-credential': 'Usuário ou senha incorretos (ou o usuário não existe no Firebase).',
-      'auth/invalid-login-credentials': 'Usuário ou senha incorretos (ou o usuário não existe no Firebase).',
-      'auth/user-not-found': 'Esse usuário não existe no Firebase.',
-      'auth/wrong-password': 'Senha incorreta.',
-      'auth/operation-not-allowed': 'O login por e-mail/senha não está ativado no Firebase.',
-      'auth/unauthorized-domain': 'Este domínio não está autorizado no Firebase (Authentication > Configurações > Domínios autorizados).',
-      'auth/network-request-failed': 'Falha de conexão com o Firebase.',
-      'auth/too-many-requests': 'Muitas tentativas. Aguarde alguns minutos.',
-      'auth/api-key-not-valid.-please-pass-a-valid-api-key.': 'Chave de API inválida no firebaseConfig.'
-    };
-    showMessage((msgs[e.code] || 'Erro ao entrar.') + ' [' + (e.code || e.message) + ']');
-  }
-});
-$('logoutBtn').addEventListener('click', () => signOut(auth));
-onAuthStateChanged(auth, user => {
-  isAdmin = !!user;
-  $('loginForm').style.display = user ? 'none' : 'grid';
-  $('loggedBox').style.display = user ? 'flex' : 'none';
-  $('newGameBox').style.display = user ? 'grid' : 'none';
-  $('loggedName').textContent = user ? user.email.split('@')[0] : '';
-  renderGames();
-});
-
-const loadTeams = () => { try { return JSON.parse(localStorage.getItem('zz_lastTeams')) || []; } catch (e) { return []; } };
-function fillTeams() {
-  const teams = loadTeams();
-  const opts = teams.map((t, i) => `<option value="${i}">${escapeHtml(t.label)}</option>`).join('');
-  $('gameTeamA').innerHTML = opts;
-  $('gameTeamB').innerHTML = opts;
-  if (teams.length > 1) $('gameTeamB').value = '1';
-  $('loadedTeams').innerHTML = teams.length
-    ? teams.map(t => `<span class="chip">${escapeHtml(t.label)}: ${t.players.length} jogadores</span>`).join('')
-    : '<span class="helper">Nenhum sorteio carregado. Faça o sorteio e use o botão "Levar este sorteio para os resultados".</span>';
-}
-fillTeams();
-window.addEventListener('focus', fillTeams);
-
-$('createGame').addEventListener('click', async () => {
-  const lastTeams = loadTeams();
-  if (!lastTeams.length) return showMessage('Sorteie os times primeiro na página do sorteio.');
-  const a = Number($('gameTeamA').value), b = Number($('gameTeamB').value);
-  if (a === b) return showMessage('Escolha dois times diferentes.');
-  try {
-    await addDoc(gamesCol, {
-      createdAt: Date.now(),
-      a: { label: lastTeams[a].label, players: lastTeams[a].players },
-      b: { label: lastTeams[b].label, players: lastTeams[b].players },
-      goals: []
-    });
-    showMessage('Jogo criado!', 'success');
-  } catch (e) { showMessage('Sem permissão para salvar. Faça login.'); }
-});
-
+const fmtDate = ts => new Date(ts).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 const score = g => {
   let a = 0, b = 0;
   (g.goals || []).forEach(x => {
@@ -295,24 +199,16 @@ const score = g => {
   return [a, b];
 };
 
-const fmtDate = ts => new Date(ts).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
-
 function renderGames() {
   const out = $('gamesOutput');
   $('gamesTitle').textContent = games.length ? `Jogos (${games.length})` : 'Jogos';
   if (!games.length) { out.innerHTML = '<span class="helper">Nenhum jogo cadastrado ainda.</span>'; return; }
   out.innerHTML = games.map(g => {
     const [sa, sb] = score(g);
-    const goals = (g.goals || []).map((x, i) => `<li>⚽ ${escapeHtml(x.player)} (${escapeHtml(g[x.team].label)})${x.own ? ' <em>gol contra</em>' : ''}${isAdmin ? ` <button class="btn btn-ghost" style="min-height:28px;padding:0 .5rem" data-act="rmgoal" data-i="${i}" title="Remover gol">✕</button>` : ''}</li>`).join('');
-    const controls = isAdmin ? ['a', 'b'].map(side => `
-      <div class="stack" style="gap:.5rem">
-        <strong>${escapeHtml(g[side].label)}</strong>
-        <select class="select" data-side="${side}"><option value="">Jogador</option>${g[side].players.map((p, i) => `<option value="${i}">${escapeHtml(p)}</option>`).join('')}</select>
-        <div class="actions"><button class="btn btn-secondary" data-act="goal" data-side="${side}">+ Gol</button><button class="btn btn-ghost" data-act="own" data-side="${side}">Gol contra</button></div>
-      </div>`).join('') + '<button class="btn btn-ghost" data-act="delgame">Apagar jogo</button>' : '';
-    return `<article class="team-card" data-id="${g.id}">
+    const goals = (g.goals || []).map(x => `<li>⚽ ${escapeHtml(x.player)} (${escapeHtml(g[x.team].label)})${x.own ? ' <em>gol contra</em>' : ''}</li>`).join('');
+    return `<article class="team-card">
       <div class="team-head"><h3>${escapeHtml(g.a.label)} ${sa} x ${sb} ${escapeHtml(g.b.label)}</h3><span class="badge">${fmtDate(g.createdAt)}</span></div>
-      <ol class="player-list">${goals || '<li class="helper">Sem gols ainda</li>'}</ol>${controls}</article>`;
+      <ol class="player-list">${goals || '<li class="helper">Sem gols ainda</li>'}</ol></article>`;
   }).join('');
 }
 
@@ -325,26 +221,7 @@ function renderScorers() {
     : '<li class="helper">Nenhum gol registrado ainda.</li>';
 }
 
-$('gamesOutput').addEventListener('click', async e => {
-  const btn = e.target.closest('[data-act]');
-  if (!btn || !isAdmin) return;
-  const card = btn.closest('[data-id]');
-  const g = games.find(x => x.id === card.dataset.id);
-  const ref = doc(db, 'jogos', g.id);
-  const act = btn.dataset.act;
-  try {
-    if (act === 'delgame') { if (confirm('Apagar este jogo?')) await deleteDoc(ref); }
-    else if (act === 'rmgoal') await updateDoc(ref, { goals: g.goals.filter((_, i) => i !== Number(btn.dataset.i)) });
-    else {
-      const side = btn.dataset.side;
-      const sel = card.querySelector(`select[data-side="${side}"]`);
-      if (sel.value === '') return showMessage('Escolha o jogador do gol.');
-      await updateDoc(ref, { goals: [...(g.goals || []), { player: g[side].players[Number(sel.value)], team: side, own: act === 'own' }] });
-    }
-  } catch (err) { showMessage('Erro ao salvar. Verifique o login.'); }
-});
-
-onSnapshot(query(gamesCol, orderBy('createdAt', 'desc')), snap => {
+onSnapshot(query(collection(db, 'jogos'), orderBy('createdAt', 'desc')), snap => {
   games = snap.docs.map(d => ({ id: d.id, ...d.data() }));
   renderGames();
   renderScorers();
