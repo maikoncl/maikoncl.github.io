@@ -155,7 +155,6 @@ Alessandro
 Brenno
 Carlão
 Daivid
-Diego
 Fernando
 Flavio
 Guga
@@ -166,10 +165,10 @@ Lukas Luan
 Maikon
 Marcio
 Nelson
+Rafael
 Renan
 Rodrigo
 Ronaldo
-Vanderlei
 Vinicius Nobrega
 Wilson️
 </textarea>
@@ -648,7 +647,9 @@ Wilson️
 
         function drawOrderOnly() {
             if (!lastTeams.length) return showMessage('Primeiro sorteie os times para depois gerar a ordem.');
-            renderOrder(shuffle(lastTeams.map(team => team.label)));
+            const order = shuffle(lastTeams.map(team => team.label));
+            renderOrder(order);
+            try { localStorage.setItem('zz_order', JSON.stringify(order)); } catch (e) {}
             showMessage('Ordem dos times sorteada com sucesso!', 'success');
         }
 
@@ -760,6 +761,7 @@ Wilson️
             orderOutput.innerHTML = '<li class="helper">Clique em <strong>Sortear ordem dos times</strong> para gerar a sequência.</li>';
             editMode = false;
             document.getElementById('toggleEdit').textContent = 'Editar times';
+            try { localStorage.removeItem('zz_lastTeams'); localStorage.removeItem('zz_order'); } catch (e) {}
             prepared = false;
             lastTeams = [];
             clearMessage();
@@ -770,6 +772,20 @@ Wilson️
             return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
         }
 
+
+        (function restoreDraw() {
+            try {
+                const saved = JSON.parse(localStorage.getItem('zz_lastTeams'));
+                const valid = Array.isArray(saved) && saved.length > 1 && saved.every(t => typeof t.label === 'string' && Array.isArray(t.players));
+                if (!valid) return;
+                lastTeams = saved;
+                renderTeams(lastTeams);
+                persistTeams();
+                const order = JSON.parse(localStorage.getItem('zz_order'));
+                if (Array.isArray(order) && order.length) renderOrder(order);
+                showMessage('Último sorteio restaurado.', 'success');
+            } catch (e) {}
+        })();
 
         document.getElementById('prepareSeeds').addEventListener('click', buildSeedSelectors);
         document.getElementById('prepareStars').addEventListener('click', buildStarSelectors);
