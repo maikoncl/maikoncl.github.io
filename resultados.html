@@ -153,7 +153,7 @@
                     <p class="muted">Todos podem ver os jogos. Para lançar resultados, entre com seu usuário.</p>
                 </div>
                 <div id="loginForm" class="stack">
-                    <input class="input" id="loginUser" placeholder="Usuário" autocomplete="username">
+                    <input class="input" id="loginUser" placeholder="Usuário" autocomplete="username" autocapitalize="none" autocorrect="off">
                     <input class="input" id="loginPass" type="password" placeholder="Senha" autocomplete="current-password">
                     <button class="btn btn-primary" id="loginBtn" type="button">Entrar</button>
                 </div>
@@ -225,13 +225,26 @@ const gamesCol = collection(db, 'jogos');
 const $ = id => document.getElementById(id);
 let isAdmin = false, games = [];
 
-const toEmail = u => `${u.trim().toLowerCase()}@zumzum.app`;
+const toEmail = u => { const v = u.trim().toLowerCase(); return v.includes('@') ? v : `${v}@zumzum.app`; };
 $('loginBtn').addEventListener('click', async () => {
   try {
     await signInWithEmailAndPassword(auth, toEmail($('loginUser').value), $('loginPass').value);
     $('loginPass').value = '';
     showMessage('Login realizado!', 'success');
-  } catch (e) { showMessage('Usuário ou senha incorretos.'); }
+  } catch (e) {
+    const msgs = {
+      'auth/invalid-credential': 'Usuário ou senha incorretos (ou o usuário não existe no Firebase).',
+      'auth/invalid-login-credentials': 'Usuário ou senha incorretos (ou o usuário não existe no Firebase).',
+      'auth/user-not-found': 'Esse usuário não existe no Firebase.',
+      'auth/wrong-password': 'Senha incorreta.',
+      'auth/operation-not-allowed': 'O login por e-mail/senha não está ativado no Firebase.',
+      'auth/unauthorized-domain': 'Este domínio não está autorizado no Firebase (Authentication > Configurações > Domínios autorizados).',
+      'auth/network-request-failed': 'Falha de conexão com o Firebase.',
+      'auth/too-many-requests': 'Muitas tentativas. Aguarde alguns minutos.',
+      'auth/api-key-not-valid.-please-pass-a-valid-api-key.': 'Chave de API inválida no firebaseConfig.'
+    };
+    showMessage((msgs[e.code] || 'Erro ao entrar.') + ' [' + (e.code || e.message) + ']');
+  }
 });
 $('logoutBtn').addEventListener('click', () => signOut(auth));
 onAuthStateChanged(auth, user => {
