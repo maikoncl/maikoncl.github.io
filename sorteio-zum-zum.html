@@ -155,6 +155,7 @@ Alessandro
 Brenno
 Carlão
 Daivid
+Diego
 Fernando
 Flavio
 Guga
@@ -165,12 +166,12 @@ Lukas Luan
 Maikon
 Marcio
 Nelson
-Rafael
 Renan
 Rodrigo
 Ronaldo
+Vanderlei
 Vinicius Nobrega
-Wilson️
+Wilson
 </textarea>
                     <p class="helper">Use um nome por linha. Os cabeças de chave também devem existir nesta lista.</p>
                 </div>
@@ -242,7 +243,7 @@ Wilson️
                 </div>
                 <button class="btn btn-secondary" id="toggleEdit" type="button">Editar times</button>
                 <div id="teamsOutput" class="team-grid"></div>
-                <a id="goResults" class="btn btn-primary" href="resultados.html" style="display:none;text-decoration:none;text-align:center">Levar este sorteio para os resultados →</a>
+                <a id="goResults" class="btn btn-primary" href="editar-jogos.html" style="display:none;text-decoration:none;text-align:center">Levar este sorteio para editar os jogos →</a>
                 <p class="footer-note">Você pode sortear os times e depois usar o botão específico para definir a ordem em que eles começam jogando.</p>
             </section>
             <section class="panel stack">
@@ -658,7 +659,7 @@ Wilson️
             const clean = lastTeams.map(t => ({ label: t.label, players: t.players.map(p => p.trim()).filter(Boolean) }));
             try { localStorage.setItem('zz_lastTeams', JSON.stringify(clean)); } catch (e) {}
             const goResults = document.getElementById('goResults');
-            goResults.href = 'resultados.html#sorteio=' + encodeURIComponent(JSON.stringify(clean));
+            goResults.href = 'editar-jogos.html#sorteio=' + encodeURIComponent(JSON.stringify(clean));
             goResults.style.display = 'block';
         }
 
