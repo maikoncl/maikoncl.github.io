@@ -155,7 +155,6 @@ Alessandro
 Brenno
 Carlão
 Daivid
-Diego
 Fernando
 Flavio
 Guga
@@ -166,10 +165,10 @@ Lukas Luan
 Maikon
 Marcio
 Nelson
+Rafael
 Renan
 Rodrigo
 Ronaldo
-Vanderlei
 Vinicius Nobrega
 Wilson️
 </textarea>
@@ -241,6 +240,7 @@ Wilson️
                     <h2 class="section-title">Times sorteados</h2>
                     <p class="muted">Os demais jogadores serão distribuídos aleatoriamente entre os times de forma igual.</p>
                 </div>
+                <button class="btn btn-secondary" id="toggleEdit" type="button">Editar times</button>
                 <div id="teamsOutput" class="team-grid"></div>
                 <a id="goResults" class="btn btn-primary" href="resultados.html" style="display:none;text-decoration:none;text-align:center">Levar este sorteio para os resultados →</a>
                 <p class="footer-note">Você pode sortear os times e depois usar o botão específico para definir a ordem em que eles começam jogando.</p>
@@ -638,11 +638,10 @@ Wilson️
             }
 
             lastTeams = teams.map((team, index) => ({ label: getTeamLabel(index), players: [...team] }));
+            editMode = false;
+            document.getElementById('toggleEdit').textContent = 'Editar times';
             renderTeams(lastTeams);
-            try { localStorage.setItem('zz_lastTeams', JSON.stringify(lastTeams)); } catch (e) {}
-            const goResults = document.getElementById('goResults');
-            goResults.href = 'resultados.html#sorteio=' + encodeURIComponent(JSON.stringify(lastTeams));
-            goResults.style.display = 'block';
+            persistTeams();
             showMessage(`Times sorteados! Distribuição igual baseada no total de ${players.length} jogadores (~${playersPerTeam}/time).`, 'success');
         }
 
@@ -652,24 +651,91 @@ Wilson️
             showMessage('Ordem dos times sorteada com sucesso!', 'success');
         }
 
+        let editMode = false;
+        function persistTeams() {
+            const clean = lastTeams.map(t => ({ label: t.label, players: t.players.map(p => p.trim()).filter(Boolean) }));
+            try { localStorage.setItem('zz_lastTeams', JSON.stringify(clean)); } catch (e) {}
+            const goResults = document.getElementById('goResults');
+            goResults.href = 'resultados.html#sorteio=' + encodeURIComponent(JSON.stringify(clean));
+            goResults.style.display = 'block';
+        }
+
         function renderTeams(teams) {
             teamsOutput.innerHTML = '';
-            teams.forEach((team, index) => {
+            teams.forEach((team, ti) => {
                 const card = document.createElement('article');
                 card.className = 'team-card';
-                const playersMarkup = team.players.map((player, idx) => 
-                    `<li>${idx === 0 ? `${player} (cabeça de chave)` : player}</li>`
-                ).join('');
+                card.dataset.team = ti;
+                const playersMarkup = team.players.map((player, pi) => {
+                    if (!editMode) {
+                        return `<li>${pi === 0 ? `${escapeHtml(player)} (cabeça de chave)` : escapeHtml(player)}</li>`;
+                    }
+                    const moveOpts = teams.map((t, j) => j === ti ? '' : `<option value="${j}">${escapeHtml(t.label)}</option>`).join('');
+                    return `<li><div style="display:grid;gap:.4rem">
+                        <input class="input" style="padding:.5rem .8rem" data-p="${pi}" value="${escapeHtml(player)}" aria-label="Nome do jogador">
+                        <div style="display:grid;grid-template-columns:1fr auto;gap:.4rem">
+                            <select class="select" style="padding:.5rem .8rem" data-move="${pi}"><option value="">Mover para...</option>${moveOpts}</select>
+                            <button class="btn btn-ghost" type="button" data-del="${pi}" style="padding:.4rem .8rem" aria-label="Remover jogador">✕</button>
+                        </div>
+                    </div></li>`;
+                }).join('');
                 card.innerHTML = `
                     <div class="team-head">
-                        <h3>${team.label}</h3>
+                        <h3>${escapeHtml(team.label)}</h3>
                         <span class="badge">${team.players.length} jogadores</span>
                     </div>
                     <ol class="player-list">${playersMarkup}</ol>
+                    ${editMode ? '<button class="btn btn-ghost" type="button" data-add>+ Adicionar jogador</button>' : ''}
                 `;
                 teamsOutput.appendChild(card);
             });
         }
+
+        function setEditMode(on) {
+            editMode = on;
+            if (!on) lastTeams.forEach(t => { t.players = t.players.map(p => p.trim()).filter(Boolean); });
+            document.getElementById('toggleEdit').textContent = on ? 'Concluir edição' : 'Editar times';
+            renderTeams(lastTeams);
+            if (!on && lastTeams.length) persistTeams();
+        }
+
+        document.getElementById('toggleEdit').addEventListener('click', () => {
+            if (!lastTeams.length) return showMessage('Primeiro sorteie os times para poder editar.');
+            setEditMode(!editMode);
+        });
+
+        teamsOutput.addEventListener('input', e => {
+            const inp = e.target.closest('input[data-p]');
+            if (!inp) return;
+            const ti = Number(inp.closest('[data-team]').dataset.team);
+            lastTeams[ti].players[Number(inp.dataset.p)] = inp.value;
+            persistTeams();
+        });
+        teamsOutput.addEventListener('change', e => {
+            const sel = e.target.closest('select[data-move]');
+            if (!sel || sel.value === '') return;
+            const ti = Number(sel.closest('[data-team]').dataset.team);
+            const [player] = lastTeams[ti].players.splice(Number(sel.dataset.move), 1);
+            lastTeams[Number(sel.value)].players.push(player);
+            renderTeams(lastTeams);
+            persistTeams();
+        });
+        teamsOutput.addEventListener('click', e => {
+            const card = e.target.closest('[data-team]');
+            if (!card) return;
+            const ti = Number(card.dataset.team);
+            const del = e.target.closest('[data-del]');
+            if (del) {
+                lastTeams[ti].players.splice(Number(del.dataset.del), 1);
+                renderTeams(lastTeams);
+                persistTeams();
+            } else if (e.target.closest('[data-add]')) {
+                lastTeams[ti].players.push('');
+                renderTeams(lastTeams);
+                const inputs = teamsOutput.querySelectorAll(`[data-team="${ti}"] input[data-p]`);
+                inputs[inputs.length - 1].focus();
+            }
+        });
 
         function renderOrder(order) {
             orderOutput.innerHTML = '';
@@ -691,6 +757,8 @@ Wilson️
             selectedSeeds.innerHTML = '';
             teamsOutput.innerHTML = '';
             orderOutput.innerHTML = '<li class="helper">Clique em <strong>Sortear ordem dos times</strong> para gerar a sequência.</li>';
+            editMode = false;
+            document.getElementById('toggleEdit').textContent = 'Editar times';
             prepared = false;
             lastTeams = [];
             clearMessage();
@@ -700,6 +768,7 @@ Wilson️
         function escapeHtml(text) {
             return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
         }
+
 
         document.getElementById('prepareSeeds').addEventListener('click', buildSeedSelectors);
         document.getElementById('prepareStars').addEventListener('click', buildStarSelectors);
