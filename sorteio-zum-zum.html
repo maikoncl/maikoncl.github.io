@@ -762,7 +762,13 @@ Wilson
             orderOutput.innerHTML = '<li class="helper">Clique em <strong>Sortear ordem dos times</strong> para gerar a sequência.</li>';
             editMode = false;
             document.getElementById('toggleEdit').textContent = 'Editar times';
-            try { localStorage.removeItem('zz_lastTeams'); localStorage.removeItem('zz_order'); } catch (e) {}
+            try { ['zz_lastTeams', 'zz_order', 'zz_pickers'].forEach(k => localStorage.removeItem(k)); } catch (e) {}
+            starPickerWrap.innerHTML = '<p class="helper">Clique em <strong>Definir jogador *</strong> para montar os seletores com base na sua lista.</p>';
+            star2PickerWrap.innerHTML = '<p class="helper">Clique em <strong>Definir jogador **</strong> para montar os seletores com base na sua lista.</p>';
+            selectedStars.innerHTML = '';
+            selectedStars2.innerHTML = '';
+            preparedStars = false;
+            preparedStars2 = false;
             prepared = false;
             lastTeams = [];
             clearMessage();
@@ -773,6 +779,39 @@ Wilson
             return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
         }
 
+
+        // ===== Guardar/restaurar seleções (caso volte sem querer à página) =====
+        function savePickers() {
+            try {
+                localStorage.setItem('zz_pickers', JSON.stringify({
+                    teamCount: teamCountInput.value,
+                    players: playerListInput.value,
+                    seeds: prepared ? getSeeds().map(x => x.name) : null,
+                    stars: preparedStars ? getStars().map(x => x.name) : null,
+                    stars2: preparedStars2 ? getStars2().map(x => x.name) : null
+                }));
+            } catch (e) {}
+        }
+        document.addEventListener('change', savePickers);
+        document.addEventListener('input', e => {
+            if (e.target === teamCountInput || e.target === playerListInput) savePickers();
+        });
+        document.addEventListener('click', e => {
+            if (e.target.closest('#prepareSeeds, #prepareStars, #prepareStars2, #shuffleStarsBtn, #shuffleStars2Btn')) savePickers();
+        });
+
+        (function restorePickers() {
+            try {
+                const st = JSON.parse(localStorage.getItem('zz_pickers'));
+                if (!st) return;
+                if (st.teamCount) teamCountInput.value = st.teamCount;
+                if (typeof st.players === 'string' && st.players.trim()) playerListInput.value = st.players;
+                const apply = (selector, values) => document.querySelectorAll(selector).forEach((sel, i) => { if (values[i]) sel.value = values[i]; });
+                if (st.seeds) { buildSeedSelectors(); apply('.seed-select', st.seeds); updateSelectedSeeds(); }
+                if (st.stars) { buildStarSelectors(); apply('.star-select', st.stars); updateSelectedStars(); }
+                if (st.stars2) { buildStar2Selectors(); apply('.star2-select', st.stars2); updateSelectedStars2(); }
+            } catch (e) {}
+        })();
 
         (function restoreDraw() {
             try {
