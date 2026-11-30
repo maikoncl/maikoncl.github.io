@@ -142,8 +142,16 @@
         <div class="grid" style="grid-template-columns:1fr">
             <section class="panel stack">
                 <div>
-                    <h2 class="section-title">Artilharia</h2>
-                    <p class="muted">Gols a favor de cada jogador em todos os jogos (gols contra não contam).</p>
+                    <h2 class="section-title">Destaques</h2>
+                    <p class="muted">Artilheiro do último domingo com jogos e do mês atual (gols contra não contam).</p>
+                </div>
+                <div id="highlights" class="team-grid"></div>
+            </section>
+            <section class="panel stack">
+                <div>
+                    <h2 class="section-title" id="scorersTitle">Artilharia</h2>
+                    <p class="muted">Gols a favor de cada jogador no ano (gols contra não contam). A contagem recomeça do zero a cada ano novo e os anos anteriores ficam guardados.</p>
+                    <select class="select" id="scorersYear" style="display:none" aria-label="Ano da artilharia"></select>
                 </div>
                 <ol id="scorersOutput" class="player-list"></ol>
             </section>
@@ -153,6 +161,7 @@
                     <p class="muted">Histórico de todos os jogos, do mais recente ao mais antigo.</p>
                 </div>
                 <div id="gamesOutput" class="team-grid"><span class="helper">Carregando jogos...</span></div>
+                <button class="btn btn-secondary" id="toggleGames" type="button" style="display:none"></button>
             </section>
         </div>
     </main>
@@ -199,11 +208,22 @@ const score = g => {
   return [a, b];
 };
 
+let showAllGames = false;
+const RECENT_GAMES = 5;
+function updateToggle() {
+  const btn = $('toggleGames');
+  if (games.length <= RECENT_GAMES) { btn.style.display = 'none'; return; }
+  btn.style.display = 'block';
+  btn.textContent = showAllGames ? 'Mostrar só os 5 últimos' : `Ver jogos anteriores (${games.length - RECENT_GAMES})`;
+}
+$('toggleGames').addEventListener('click', () => { showAllGames = !showAllGames; renderGames(); });
+
 function renderGames() {
   const out = $('gamesOutput');
   $('gamesTitle').textContent = games.length ? `Jogos (${games.length})` : 'Jogos';
+  updateToggle();
   if (!games.length) { out.innerHTML = '<span class="helper">Nenhum jogo cadastrado ainda.</span>'; return; }
-  out.innerHTML = games.map(g => {
+  out.innerHTML = (showAllGames ? games : games.slice(0, RECENT_GAMES)).map(g => {
     const [sa, sb] = score(g);
     const goals = (g.goals || []).map(x => `<li>⚽ ${escapeHtml(x.player)} (${escapeHtml(g[x.team].label)})${x.own ? ' <em>gol contra</em>' : ''}</li>`).join('');
     return `<article class="team-card">
@@ -212,19 +232,56 @@ function renderGames() {
   }).join('');
 }
 
+function topScorers(list) {
+  const c = {};
+  list.forEach(g => (g.goals || []).forEach(x => { if (!x.own) c[x.player] = (c[x.player] || 0) + 1; }));
+  const max = Math.max(0, ...Object.values(c));
+  return { max, names: max ? Object.keys(c).filter(n => c[n] === max).sort((a, b) => a.localeCompare(b)) : [] };
+}
+const highlightCard = (title, t) => `<article class="team-card">
+  <div class="team-head"><h3>${escapeHtml(title)}</h3></div>
+  <p style="margin:0">${t.max ? `🏆 <strong>${t.names.map(escapeHtml).join(' e ')}</strong> — ${t.max} ${t.max === 1 ? 'gol' : 'gols'}` : '<span class="helper">Sem gols ainda</span>'}</p></article>`;
+
+function renderHighlights() {
+  const sundays = games.filter(g => new Date(g.createdAt).getDay() === 0);
+  let sundayHtml;
+  if (sundays.length) {
+    const latest = new Date(Math.max(...sundays.map(g => g.createdAt)));
+    const day = sundays.filter(g => new Date(g.createdAt).toDateString() === latest.toDateString());
+    sundayHtml = highlightCard(`Artilheiro do domingo (${latest.toLocaleDateString('pt-BR')})`, topScorers(day));
+  } else {
+    sundayHtml = highlightCard('Artilheiro do domingo', { max: 0, names: [] });
+  }
+  const now = new Date();
+  const month = games.filter(g => { const d = new Date(g.createdAt); return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth(); });
+  const monthHtml = highlightCard(`Artilheiro do mês (${now.toLocaleDateString('pt-BR', { month: 'long' })})`, topScorers(month));
+  $('highlights').innerHTML = sundayHtml + monthHtml;
+}
+
+let scorersYear = null;
 function renderScorers() {
+  const thisYear = new Date().getFullYear();
+  const years = [...new Set([thisYear, ...games.map(g => new Date(g.createdAt).getFullYear())])].sort((x, y) => y - x);
+  if (scorersYear === null || !years.includes(scorersYear)) scorersYear = thisYear;
+  const sel = $('scorersYear');
+  sel.innerHTML = years.map(y => `<option value="${y}"${y === scorersYear ? ' selected' : ''}>${y}${y === thisYear ? ' (atual)' : ''}</option>`).join('');
+  sel.style.display = years.length > 1 ? 'block' : 'none';
+  $('scorersTitle').textContent = scorersYear === thisYear ? `Artilharia ${scorersYear}` : `Artilharia final de ${scorersYear}`;
   const count = {};
-  games.forEach(g => (g.goals || []).forEach(x => { if (!x.own) count[x.player] = (count[x.player] || 0) + 1; }));
+  games.filter(g => new Date(g.createdAt).getFullYear() === scorersYear)
+    .forEach(g => (g.goals || []).forEach(x => { if (!x.own) count[x.player] = (count[x.player] || 0) + 1; }));
   const list = Object.entries(count).sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]));
   $('scorersOutput').innerHTML = list.length
     ? list.map(([n, c]) => `<li>${escapeHtml(n)} — <strong>${c}</strong> ${c === 1 ? 'gol' : 'gols'}</li>`).join('')
-    : '<li class="helper">Nenhum gol registrado ainda.</li>';
+    : '<li class="helper">Nenhum gol registrado neste ano.</li>';
 }
+$('scorersYear').addEventListener('change', e => { scorersYear = Number(e.target.value); renderScorers(); });
 
 onSnapshot(query(collection(db, 'jogos'), orderBy('createdAt', 'desc')), snap => {
   games = snap.docs.map(d => ({ id: d.id, ...d.data() }));
   renderGames();
   renderScorers();
+  renderHighlights();
 }, () => showMessage('Não foi possível carregar os jogos.'));
 </script>
 </body>
