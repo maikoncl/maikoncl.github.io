@@ -169,6 +169,7 @@
                     <p class="helper">Os times vêm do sorteio enviado pela página do sorteio.</p>
                 </div>
                 <div id="gamesOutput" class="team-grid"><span class="helper">Carregando jogos...</span></div>
+                <button class="btn btn-secondary" id="toggleGames" type="button" style="display:none"></button>
             </section>
         </div>
     </main>
@@ -291,17 +292,28 @@ const score = g => {
 
 const fmtDate = ts => new Date(ts).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 
+let showAllGames = false;
+const RECENT_GAMES = 5;
+function updateToggle() {
+  const btn = $('toggleGames');
+  if (games.length <= RECENT_GAMES) { btn.style.display = 'none'; return; }
+  btn.style.display = 'block';
+  btn.textContent = showAllGames ? 'Mostrar só os 5 últimos' : `Ver jogos anteriores (${games.length - RECENT_GAMES})`;
+}
+$('toggleGames').addEventListener('click', () => { showAllGames = !showAllGames; renderGames(); });
+
 function renderGames() {
   const out = $('gamesOutput');
   $('gamesTitle').textContent = games.length ? `Jogos (${games.length})` : 'Jogos';
+  updateToggle();
   if (!games.length) { out.innerHTML = '<span class="helper">Nenhum jogo cadastrado ainda.</span>'; return; }
-  out.innerHTML = games.map(g => {
+  out.innerHTML = (showAllGames ? games : games.slice(0, RECENT_GAMES)).map(g => {
     const [sa, sb] = score(g);
     const goals = (g.goals || []).map((x, i) => `<li>⚽ ${escapeHtml(x.player)} (${escapeHtml(g[x.team].label)})${x.own ? ' <em>gol contra</em>' : ''}${isAdmin ? ` <button class="btn btn-ghost" style="min-height:28px;padding:0 .5rem" data-act="rmgoal" data-i="${i}" title="Remover gol">✕</button>` : ''}</li>`).join('');
     const controls = isAdmin ? ['a', 'b'].map(side => `
       <div class="stack" style="gap:.5rem">
         <strong>${escapeHtml(g[side].label)}</strong>
-        <select class="select" data-side="${side}"><option value="">Jogador</option>${g[side].players.map((p, i) => `<option value="${i}">${escapeHtml(p)}</option>`).join('')}</select>
+        <select class="select" data-side="${side}"><option value="">Jogador</option>${g[side].players.map((p, i) => `<option value="${i}">${escapeHtml(p)}</option>`).join('')}<optgroup label="Goleiros"><option value="gk:Vitor">Vitor (Goleiro)</option><option value="gk:Luis">Luis (Goleiro)</option><option value="gk:other">Outro (Goleiro)</option></optgroup></select>
         <div class="actions"><button class="btn btn-secondary" data-act="goal" data-side="${side}">+ Gol</button><button class="btn btn-ghost" data-act="own" data-side="${side}">Gol contra</button></div>
       </div>`).join('') + '<button class="btn btn-ghost" data-act="delgame">Apagar jogo</button>' : '';
     return `<article class="team-card" data-id="${g.id}">
@@ -324,7 +336,16 @@ $('gamesOutput').addEventListener('click', async e => {
       const side = btn.dataset.side;
       const sel = card.querySelector(`select[data-side="${side}"]`);
       if (sel.value === '') return showMessage('Escolha o jogador do gol.');
-      await updateDoc(ref, { goals: [...(g.goals || []), { player: g[side].players[Number(sel.value)], team: side, own: act === 'own' }] });
+      let player;
+      if (sel.value.startsWith('gk:')) {
+        const key = sel.value.slice(3);
+        if (key === 'other') {
+          const typed = prompt('Nome do goleiro:');
+          if (typed === null) return;
+          player = (typed.trim() || 'Outro') + ' (Goleiro)';
+        } else player = key + ' (Goleiro)';
+      } else player = g[side].players[Number(sel.value)];
+      await updateDoc(ref, { goals: [...(g.goals || []), { player, team: side, own: act === 'own' }] });
     }
   } catch (err) { showMessage('Erro ao salvar. Verifique o login.'); }
 });
