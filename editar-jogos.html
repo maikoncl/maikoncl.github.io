@@ -219,6 +219,7 @@ const db = getFirestore(app);
 const gamesCol = collection(db, 'jogos');
 const $ = id => document.getElementById(id);
 let isAdmin = false, games = [];
+const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
 
 const toEmail = u => { const v = u.trim().toLowerCase(); return v.includes('@') ? v : `${v}@zumzum.app`; };
 $('loginBtn').addEventListener('click', async () => {
@@ -309,7 +310,7 @@ function renderGames() {
   if (!games.length) { out.innerHTML = '<span class="helper">Nenhum jogo cadastrado ainda.</span>'; return; }
   out.innerHTML = (showAllGames ? games : games.slice(0, RECENT_GAMES)).map(g => {
     const [sa, sb] = score(g);
-    const goals = (g.goals || []).map((x, i) => `<li>⚽ ${escapeHtml(x.player)} (${escapeHtml(g[x.team].label)})${x.own ? ' <em>gol contra</em>' : ''}${isAdmin ? ` <button class="btn btn-ghost" style="min-height:28px;padding:0 .5rem" data-act="rmgoal" data-i="${i}" title="Remover gol">✕</button>` : ''}</li>`).join('');
+    const goals = (g.goals || []).map((x, i) => `<li>⚽ ${escapeHtml(x.player)}${x.gk ? ' <em>(no gol)</em>' : ''} (${escapeHtml(g[x.team].label)})${x.own ? ' <em>gol contra</em>' : ''}${isAdmin ? ` <button class="btn btn-ghost" style="min-height:28px;padding:0 .5rem" data-act="rmgoal" data-i="${i}" title="Remover gol">✕</button>` : ''}</li>`).join('');
     const controls = isAdmin ? ['a', 'b'].map(side => `
       <div class="stack" style="gap:.5rem">
         <strong>${escapeHtml(g[side].label)}</strong>
@@ -336,16 +337,21 @@ $('gamesOutput').addEventListener('click', async e => {
       const side = btn.dataset.side;
       const sel = card.querySelector(`select[data-side="${side}"]`);
       if (sel.value === '') return showMessage('Escolha o jogador do gol.');
-      let player;
+      let player, asGk = false;
       if (sel.value.startsWith('gk:')) {
         const key = sel.value.slice(3);
         if (key === 'other') {
-          const typed = prompt('Nome do goleiro:');
+          const typed = prompt('Nome de quem está no gol (se for jogador de linha, digite o nome como está na lista):');
           if (typed === null) return;
-          player = (typed.trim() || 'Outro') + ' (Goleiro)';
+          const clean = typed.trim();
+          const hit = [...g.a.players, ...g.b.players].find(p => norm(p) === norm(clean));
+          if (hit) { player = hit; asGk = true; }
+          else player = (clean || 'Outro') + ' (Goleiro)';
         } else player = key + ' (Goleiro)';
       } else player = g[side].players[Number(sel.value)];
-      await updateDoc(ref, { goals: [...(g.goals || []), { player, team: side, own: act === 'own' }] });
+      const goal = { player, team: side, own: act === 'own' };
+      if (asGk) goal.gk = true;
+      await updateDoc(ref, { goals: [...(g.goals || []), goal] });
     }
   } catch (err) { showMessage('Erro ao salvar. Verifique o login.'); }
 });
