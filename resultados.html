@@ -143,7 +143,7 @@
             <section class="panel stack">
                 <div>
                     <h2 class="section-title">Destaques</h2>
-                    <p class="muted">Artilheiro do último domingo com jogos e do mês atual (gols contra não contam).</p>
+                    <p class="muted">Todos os gols do último domingo com jogos e a artilharia do mês atual (gols contra não entram na artilharia).</p>
                 </div>
                 <div id="highlights" class="team-grid"></div>
             </section>
@@ -197,6 +197,19 @@ const app = initializeApp({
 const db = getFirestore(app);
 const $ = id => document.getElementById(id);
 let games = [];
+const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+const GK = / \(Goleiro\)$/;
+let known = new Map();
+// Jogador de linha que foi para o gol aparece com o nome original
+function resolveGoal(x) {
+  const hit = known.get(norm(x.player.replace(GK, '')));
+  if (hit && (x.gk || GK.test(x.player))) return { name: hit, asGk: true };
+  return { name: x.player, asGk: false };
+}
+const goalLi = (x, g) => {
+  const r = resolveGoal(x);
+  return `<li>⚽ ${escapeHtml(r.name)}${r.asGk ? ' <em>(no gol)</em>' : ''} (${escapeHtml(g[x.team].label)})${x.own ? ' <em>gol contra</em>' : ''}</li>`;
+};
 
 const fmtDate = ts => new Date(ts).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 const score = g => {
@@ -225,38 +238,52 @@ function renderGames() {
   if (!games.length) { out.innerHTML = '<span class="helper">Nenhum jogo cadastrado ainda.</span>'; return; }
   out.innerHTML = (showAllGames ? games : games.slice(0, RECENT_GAMES)).map(g => {
     const [sa, sb] = score(g);
-    const goals = (g.goals || []).map(x => `<li>⚽ ${escapeHtml(x.player)} (${escapeHtml(g[x.team].label)})${x.own ? ' <em>gol contra</em>' : ''}</li>`).join('');
+    const goals = (g.goals || []).map(x => goalLi(x, g)).join('');
     return `<article class="team-card">
       <div class="team-head"><h3>${escapeHtml(g.a.label)} ${sa} x ${sb} ${escapeHtml(g.b.label)}</h3><span class="badge">${fmtDate(g.createdAt)}</span></div>
       <ol class="player-list">${goals || '<li class="helper">Sem gols ainda</li>'}</ol></article>`;
   }).join('');
 }
 
-function topScorers(list) {
+const countGoals = list => {
   const c = {};
-  list.forEach(g => (g.goals || []).forEach(x => { if (!x.own) c[x.player] = (c[x.player] || 0) + 1; }));
-  const max = Math.max(0, ...Object.values(c));
-  return { max, names: max ? Object.keys(c).filter(n => c[n] === max).sort((a, b) => a.localeCompare(b)) : [] };
-}
-const highlightCard = (title, t) => `<article class="team-card">
-  <div class="team-head"><h3>${escapeHtml(title)}</h3></div>
-  <p style="margin:0">${t.max ? `🏆 <strong>${t.names.map(escapeHtml).join(' e ')}</strong> — ${t.max} ${t.max === 1 ? 'gol' : 'gols'}` : '<span class="helper">Sem gols ainda</span>'}</p></article>`;
+  list.forEach(g => (g.goals || []).forEach(x => { if (!x.own) { const n = resolveGoal(x).name; c[n] = (c[n] || 0) + 1; } }));
+  return Object.entries(c).sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]));
+};
+let monthShowAll = false;
+const MONTH_TOP = 10;
 
 function renderHighlights() {
+  // Gols do domingo: todos os gols do último domingo com jogos
   const sundays = games.filter(g => new Date(g.createdAt).getDay() === 0);
   let sundayHtml;
   if (sundays.length) {
     const latest = new Date(Math.max(...sundays.map(g => g.createdAt)));
-    const day = sundays.filter(g => new Date(g.createdAt).toDateString() === latest.toDateString());
-    sundayHtml = highlightCard(`Artilheiro do domingo (${latest.toLocaleDateString('pt-BR')})`, topScorers(day));
+    const day = sundays.filter(g => new Date(g.createdAt).toDateString() === latest.toDateString()).sort((a, b) => a.createdAt - b.createdAt);
+    const blocks = day.map(g => {
+      const [sa, sb] = score(g);
+      const goals = (g.goals || []).map(x => goalLi(x, g)).join('');
+      return `<div><strong>${escapeHtml(g.a.label)} ${sa} x ${sb} ${escapeHtml(g.b.label)}</strong><ol class="player-list">${goals || '<li class="helper">Sem gols</li>'}</ol></div>`;
+    }).join('');
+    sundayHtml = `<article class="team-card"><div class="team-head"><h3>Gols do domingo (${latest.toLocaleDateString('pt-BR')})</h3></div>${blocks}</article>`;
   } else {
-    sundayHtml = highlightCard('Artilheiro do domingo', { max: 0, names: [] });
+    sundayHtml = '<article class="team-card"><div class="team-head"><h3>Gols do domingo</h3></div><span class="helper">Sem jogos ainda</span></article>';
   }
+
+  // Artilharia do mês: top 10 com opção de mostrar todos
   const now = new Date();
   const month = games.filter(g => { const d = new Date(g.createdAt); return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth(); });
-  const monthHtml = highlightCard(`Artilheiro do mês (${now.toLocaleDateString('pt-BR', { month: 'long' })})`, topScorers(month));
+  const ranking = countGoals(month);
+  const shown = monthShowAll ? ranking : ranking.slice(0, MONTH_TOP);
+  const rows = shown.map(([n, c]) => `<li>${escapeHtml(n)} — <strong>${c}</strong> ${c === 1 ? 'gol' : 'gols'}</li>`).join('');
+  const more = ranking.length > MONTH_TOP
+    ? `<button class="btn btn-ghost" type="button" id="toggleMonth">${monthShowAll ? 'Mostrar só os 10 primeiros' : `Mostrar mais (${ranking.length - MONTH_TOP})`}</button>` : '';
+  const monthHtml = `<article class="team-card"><div class="team-head"><h3>Artilharia do mês (${now.toLocaleDateString('pt-BR', { month: 'long' })})</h3></div>${rows ? `<ol class="player-list">${rows}</ol>` : '<span class="helper">Sem gols ainda</span>'}${more}</article>`;
   $('highlights').innerHTML = sundayHtml + monthHtml;
 }
+$('highlights').addEventListener('click', e => {
+  if (e.target.closest('#toggleMonth')) { monthShowAll = !monthShowAll; renderHighlights(); }
+});
 
 let scorersYear = null;
 function renderScorers() {
@@ -269,7 +296,7 @@ function renderScorers() {
   $('scorersTitle').textContent = scorersYear === thisYear ? `Artilharia ${scorersYear}` : `Artilharia final de ${scorersYear}`;
   const count = {};
   games.filter(g => new Date(g.createdAt).getFullYear() === scorersYear)
-    .forEach(g => (g.goals || []).forEach(x => { if (!x.own) count[x.player] = (count[x.player] || 0) + 1; }));
+    .forEach(g => (g.goals || []).forEach(x => { if (!x.own) { const n = resolveGoal(x).name; count[n] = (count[n] || 0) + 1; } }));
   const list = Object.entries(count).sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]));
   $('scorersOutput').innerHTML = list.length
     ? list.map(([n, c]) => `<li>${escapeHtml(n)} — <strong>${c}</strong> ${c === 1 ? 'gol' : 'gols'}</li>`).join('')
@@ -279,6 +306,8 @@ $('scorersYear').addEventListener('change', e => { scorersYear = Number(e.target
 
 onSnapshot(query(collection(db, 'jogos'), orderBy('createdAt', 'desc')), snap => {
   games = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  known = new Map();
+  games.forEach(g => [...g.a.players, ...g.b.players].forEach(p => known.set(norm(p), p)));
   renderGames();
   renderScorers();
   renderHighlights();
