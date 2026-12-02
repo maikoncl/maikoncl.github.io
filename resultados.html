@@ -251,6 +251,7 @@ const countGoals = list => {
   return Object.entries(c).sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]));
 };
 let monthShowAll = false;
+let monthKey = null;
 const MONTH_TOP = 10;
 
 function renderHighlights() {
@@ -272,15 +273,25 @@ function renderHighlights() {
 
   // Artilharia do mês: top 10 com opção de mostrar todos
   const now = new Date();
-  const month = games.filter(g => { const d = new Date(g.createdAt); return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth(); });
-  const ranking = countGoals(month);
+  const keyOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  const curKey = keyOf(now);
+  const keys = [...new Set([curKey, ...games.map(g => keyOf(new Date(g.createdAt)))])].sort().reverse();
+  if (!monthKey || !keys.includes(monthKey)) monthKey = curKey;
+  const labelOf = k => { const [y, m] = k.split('-').map(Number); return new Date(y, m - 1, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }); };
+  const ranking = countGoals(games.filter(g => keyOf(new Date(g.createdAt)) === monthKey));
   const shown = monthShowAll ? ranking : ranking.slice(0, MONTH_TOP);
   const rows = shown.map(([n, c]) => `<li>${escapeHtml(n)} — <strong>${c}</strong> ${c === 1 ? 'gol' : 'gols'}</li>`).join('');
   const more = ranking.length > MONTH_TOP
     ? `<button class="btn btn-ghost" type="button" id="toggleMonth">${monthShowAll ? 'Mostrar só os 10 primeiros' : `Mostrar mais (${ranking.length - MONTH_TOP})`}</button>` : '';
-  const monthHtml = `<article class="team-card"><div class="team-head"><h3>Artilharia do mês (${now.toLocaleDateString('pt-BR', { month: 'long' })})</h3></div>${rows ? `<ol class="player-list">${rows}</ol>` : '<span class="helper">Sem gols ainda</span>'}${more}</article>`;
+  const select = keys.length > 1
+    ? `<select class="select" id="monthSelect" aria-label="Mês da artilharia">${keys.map(k => `<option value="${k}"${k === monthKey ? ' selected' : ''}>${labelOf(k)}${k === curKey ? ' (atual)' : ''}</option>`).join('')}</select>` : '';
+  const title = monthKey === curKey ? `Artilharia do mês (${now.toLocaleDateString('pt-BR', { month: 'long' })})` : `Artilharia de ${labelOf(monthKey)}`;
+  const monthHtml = `<article class="team-card"><div class="team-head"><h3>${escapeHtml(title)}</h3></div>${select}${rows ? `<ol class="player-list">${rows}</ol>` : '<span class="helper">Sem gols neste mês</span>'}${more}</article>`;
   $('highlights').innerHTML = sundayHtml + monthHtml;
 }
+$('highlights').addEventListener('change', e => {
+  if (e.target.id === 'monthSelect') { monthKey = e.target.value; monthShowAll = false; renderHighlights(); }
+});
 $('highlights').addEventListener('click', e => {
   if (e.target.closest('#toggleMonth')) { monthShowAll = !monthShowAll; renderHighlights(); }
 });
@@ -314,4 +325,4 @@ onSnapshot(query(collection(db, 'jogos'), orderBy('createdAt', 'desc')), snap =>
 }, () => showMessage('Não foi possível carregar os jogos.'));
 </script>
 </body>
-</html>
+</html
